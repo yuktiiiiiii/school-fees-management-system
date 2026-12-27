@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hostel Fee Generation | FMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f5f7fb;
+            font-family: Arial, sans-serif;
+        }
+
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+        }
+
+        .page-header {
+            margin-bottom: 25px;
+        }
+
+        .summary-value {
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .result-card {
+            display: none;
+        }
+
+        .table th {
+            white-space: nowrap;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container-fluid p-4">
+
+    <div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h2 class="fw-bold">Hostel Fee Generation</h2>
+            <p class="text-muted mb-0">
+                Generate prorated hostel charges for allocated students.
+            </p>
+        </div>
+
+        <a href="/dashboard" class="btn btn-outline-secondary">
+            Back to Dashboard
+        </a>
+    </div>
+
+    <div class="card p-4 mb-4">
+
+        <h5 class="mb-4">Generate Quarterly Hostel Fees</h5>
+
+        <form id="hostelFeeForm">
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label">Academic Period</label>
+                    <select id="academicPeriod" class="form-select" required>
+                        <option value="">Loading periods...</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Hostel Fee Head</label>
+                    <select id="feeHead" class="form-select" required>
+                        <option value="">Loading fee heads...</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" id="dueDate" class="form-control" required>
+                </div>
+
+            </div>
+
+            <div class="mt-4">
+                <button type="submit" class="btn btn-primary" id="generateButton">
+                    Generate Hostel Fees
+                </button>
+            </div>
+
+        </form>
+
+        <div id="message" class="alert mt-3 mb-0" style="display:none;"></div>
+
+    </div>
+
+    <div class="result-card" id="resultSection">
+
+        <div class="row g-3 mb-4">
+
+            <div class="col-md-4">
+                <div class="card p-4">
+                    <div class="text-muted">Generated Charges</div>
+                    <div class="summary-value text-success" id="generatedCount">0</div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card p-4">
+                    <div class="text-muted">Skipped Students</div>
+                    <div class="summary-value text-warning" id="skippedCount">0</div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card p-4">
+                    <div class="text-muted">Total Generated Amount</div>
+                    <div class="summary-value" id="totalAmount">₹0.00</div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="card p-4 mb-4">
+
+            <h5 class="mb-3">Generated Hostel Charges</h5>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Hostel</th>
+                            <th>Occupied Days</th>
+                            <th>Generated Amount</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="generatedTable"></tbody>
+
+                </table>
+            </div>
+
+        </div>
+
+        <div class="card p-4">
+
+            <h5 class="mb-3">Skipped Students</h5>
+
+            <div id="skippedStudents" class="text-muted">
+                No students skipped.
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    const token = () =>
+        localStorage.getItem("access_token") ||
+        localStorage.getItem("fms_token");
+
+    function getHeaders() {
+        const value = token();
+
+        return {
+            "Authorization": value ? `Bearer ${value}` : "",
+            "Content-Type": "application/json"
+        };
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    }
+
+    function money(value) {
+        return "₹" + Number(value || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function showMessage(message, type = "danger") {
+        const box = document.getElementById("message");
+        box.className = `alert alert-${type} mt-3 mb-0`;
+        box.textContent = message;
+        box.style.display = "block";
+    }
+
+    async function loadDropdowns() {
+        const periodSelect = document.getElementById("academicPeriod");
+        const feeHeadSelect = document.getElementById("feeHead");
+
+        try {
+            const [periodResponse, feeResponse] = await Promise.all([
+                fetch("/academic-periods/", { headers: getHeaders() }),
+                fetch("/fee-heads/", { headers: getHeaders() })
+            ]);
+
+            const periods = await periodResponse.json();
+            const feeHeads = await feeResponse.json();
+
+            if (!periodResponse.ok) {
+                throw new Error("Unable to load academic periods.");
+            }
+
+            if (!feeResponse.ok) {
+                throw new Error("Unable to load fee heads.");
+            }
+
+            periodSelect.innerHTML =
+                '<option value="">Select Academic Period</option>';
+
+            periods.forEach(period => {
+                const option = document.createElement("option");
+                option.value = period.id;
+                option.textContent =
+                    `${period.academic_year} - ${period.quarter} (${period.start_date} to ${period.end_date})`;
+                periodSelect.appendChild(option);
+            });
+
+            feeHeadSelect.innerHTML =
+                '<option value="">Select Hostel Fee Head</option>';
+
+            feeHeads
+                .filter(head => head.is_active !== false)
+                .forEach(head => {
+                    const option = document.createElement("option");
+                    option.value = head.id;
+                    option.textContent = head.name;
+                    feeHeadSelect.appendChild(option);
+                });
+
+        } catch (error) {
+            showMessage(error.message);
+            periodSelect.innerHTML =
+                '<option value="">Unable to load periods</option>';
+            feeHeadSelect.innerHTML =
+                '<option value="">Unable to load fee heads</option>';
+        }
+    }
+
+    document.getElementById("hostelFeeForm").addEventListener(
+        "submit",
+        async function(event) {
+
+            event.preventDefault();
+
+            const academicPeriodId =
+                document.getElementById("academicPeriod").value;
+
+            const feeHeadId =
+                document.getElementById("feeHead").value;
+
+            const dueDate =
+                document.getElementById("dueDate").value;
+
+            if (!academicPeriodId || !feeHeadId || !dueDate) {
+                showMessage("Please complete all fields.");
+                return;
+            }
+
+            const confirmed = confirm(
+                "Generate hostel fees for the selected academic period?"
+            );
+
+            if (!confirmed) return;
+
+            const button = document.getElementById("generateButton");
+
+            button.disabled = true;
+            button.textContent = "Generating...";
+
+            document.getElementById("resultSection").style.display = "none";
+
+            try {
+                const response = await fetch("/hostels/generate-fees", {
+                    method: "POST",
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        academic_period_id: Number(academicPeriodId),
+                        fee_head_id: Number(feeHeadId),
+                        due_date: dueDate
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Hostel fee generation failed."
+                    );
+                }
+
+                showMessage(
+                    data.message || "Hostel fees generated successfully.",
+                    "success"
+                );
+
+                renderResults(data);
+
+            } catch (error) {
+                showMessage(error.message);
+            } finally {
+                button.disabled = false;
+                button.textContent = "Generate Hostel Fees";
+            }
+        }
+    );
+
+    function renderResults(data) {
+
+        document.getElementById("resultSection").style.display = "block";
+
+        const generated = data.generated_charges || [];
+        const skipped = data.skipped_students || [];
+
+        const total = generated.reduce(
+            (sum, item) => sum + Number(item.amount || 0),
+            0
+        );
+
+        document.getElementById("generatedCount").textContent =
+            data.generated_count || 0;
+
+        document.getElementById("skippedCount").textContent =
+            data.skipped_count || 0;
+
+        document.getElementById("totalAmount").textContent =
+            money(total);
+
+        const table = document.getElementById("generatedTable");
+
+        if (!generated.length) {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="4" class="text-center text-muted">
+                        No new hostel charges generated.
+                    </td>
+                </tr>
+            `;
+        } else {
+            table.innerHTML = generated.map(item => `
+                <tr>
+                    <td>${escapeHtml(item.student_id)}</td>
+                    <td>${escapeHtml(item.hostel)}</td>
+                    <td>${escapeHtml(item.occupied_days)}</td>
+                    <td class="fw-semibold">${money(item.amount)}</td>
+                </tr>
+            `).join("");
+        }
+
+        document.getElementById("skippedStudents").textContent =
+            skipped.length
+                ? skipped.join(", ")
+                : "No students skipped.";
+    }
+
+    loadDropdowns();
+</script>
+
+</body>
+</html>

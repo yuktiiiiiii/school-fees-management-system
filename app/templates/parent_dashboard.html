@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parent Portal | FMS</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f4f6fa;
+            font-family: Arial, sans-serif;
+        }
+
+        .sidebar {
+            min-height: 100vh;
+            background: #172554;
+            color: white;
+            padding: 25px 18px;
+        }
+
+        .sidebar h4 {
+            margin-bottom: 35px;
+        }
+
+        .sidebar a {
+            display: block;
+            color: #dbeafe;
+            text-decoration: none;
+            padding: 12px;
+            border-radius: 7px;
+            margin-bottom: 8px;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background: #2563eb;
+            color: white;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .stat-card {
+            border: none;
+            border-radius: 12px;
+            padding: 20px;
+            height: 100%;
+        }
+
+        .stat-card h6 {
+            color: #64748b;
+        }
+
+        .stat-card h3 {
+            margin-top: 12px;
+            font-weight: 700;
+        }
+
+        .section-card {
+            border: none;
+            border-radius: 12px;
+            margin-top: 25px;
+        }
+
+        .section-card .card-header {
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 18px;
+            font-weight: 600;
+        }
+
+        .table th {
+            color: #64748b;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .table td {
+            vertical-align: middle;
+        }
+
+        .student-info {
+            background: white;
+            border-radius: 12px;
+            padding: 22px;
+            margin-bottom: 25px;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                min-height: auto;
+            }
+
+            .content {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+
+        <aside class="col-md-2 sidebar">
+            <h4>FMS Portal</h4>
+
+            <a href="#overview" class="active">Dashboard</a>
+            <a href="#fees">Fee Details</a>
+            <a href="#payments">Payment History</a>
+            <a href="#invoices">Invoices</a>
+            <a href="#hostel">Hostel Details</a>
+            <a href="#" onclick="logout()">Logout</a>
+        </aside>
+
+        <main class="col-md-10 content">
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2>Parent Dashboard</h2>
+                    <p class="text-muted mb-0">
+                        Welcome to your child's fee portal.
+                    </p>
+                </div>
+
+                <span class="badge bg-primary p-2">Parent Account</span>
+            </div>
+
+            <div id="errorMessage" class="alert alert-danger d-none"></div>
+
+            <section id="overview">
+
+                <div class="student-info">
+                    <h5 class="mb-3">Student Information</h5>
+
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Student Name</small>
+                            <div id="studentName">Loading...</div>
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Admission Number</small>
+                            <div id="admissionNo">-</div>
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Class & Section</small>
+                            <div id="classSection">-</div>
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Status</small>
+                            <div id="studentStatus">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <div class="card stat-card shadow-sm">
+                            <h6>Total Fees</h6>
+                            <h3 id="totalCharges">₹0.00</h3>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card stat-card shadow-sm">
+                            <h6>Total Paid</h6>
+                            <h3 class="text-success" id="totalPaid">₹0.00</h3>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card stat-card shadow-sm">
+                            <h6>Outstanding Balance</h6>
+                            <h3 class="text-danger" id="outstanding">₹0.00</h3>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <section id="fees">
+                <div class="card section-card shadow-sm">
+                    <div class="card-header">Fee Details</div>
+
+                    <div class="card-body table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Fee Head</th>
+                                    <th>Description</th>
+                                    <th>Academic Year</th>
+                                    <th>Quarter</th>
+                                    <th>Amount</th>
+                                    <th>Paid</th>
+                                    <th>Outstanding</th>
+                                    <th>Due Date</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="feeTable">
+                                <tr>
+                                    <td colspan="8" class="text-center">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="payments">
+                <div class="card section-card shadow-sm">
+                    <div class="card-header">Payment History</div>
+
+                    <div class="card-body table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Receipt Number</th>
+                                    <th>Date</th>
+                                    <th>Method</th>
+                                    <th>Reference</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="paymentTable">
+                                <tr>
+                                    <td colspan="6" class="text-center">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="invoices">
+                <div class="card section-card shadow-sm">
+                    <div class="card-header">Invoices</div>
+
+                    <div class="card-body table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Invoice Number</th>
+                                    <th>Invoice Date</th>
+                                    <th>Due Date</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="invoiceTable">
+                                <tr>
+                                    <td colspan="5" class="text-center">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="hostel">
+                <div class="card section-card shadow-sm">
+                    <div class="card-header">Hostel Details</div>
+
+                    <div class="card-body" id="hostelDetails">
+                        Loading...
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem("access_token");
+
+    function logout() {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("token");
+        window.location.href = "/";
+    }
+
+    function formatCurrency(value) {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR"
+        }).format(Number(value || 0));
+    }
+
+    function formatDate(value) {
+        if (!value) return "-";
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
+
+        return date.toLocaleDateString("en-IN");
+    }
+
+    function safe(value) {
+        return String(value ?? "-").replace(/[&<>"']/g, character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]);
+    }
+
+    async function loadDashboard() {
+        const errorBox = document.getElementById("errorMessage");
+
+        if (!token) {
+            window.location.href = "/";
+            return;
+        }
+
+        try {
+            const response = await fetch("/parents/dashboard", {
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+
+            if (response.status === 401 || response.status === 403) {
+                localStorage.removeItem("access_token");
+                window.location.href = "/";
+                return;
+            }
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.detail || "Unable to load dashboard.");
+            }
+
+            const data = await response.json();
+
+            const student = data.student;
+            const summary = data.fee_summary;
+
+            document.getElementById("studentName").textContent = student.full_name;
+            document.getElementById("admissionNo").textContent = student.admission_no;
+
+            document.getElementById("classSection").textContent =
+                `${student.class_name} - ${student.section}`;
+
+            document.getElementById("studentStatus").textContent = student.status;
+
+            document.getElementById("totalCharges").textContent =
+                formatCurrency(summary.total_charges);
+
+            document.getElementById("totalPaid").textContent =
+                formatCurrency(summary.total_paid);
+
+            document.getElementById("outstanding").textContent =
+                formatCurrency(summary.outstanding_balance);
+
+            document.getElementById("feeTable").innerHTML =
+                data.fee_details.length
+                    ? data.fee_details.map(item => `
+                        <tr>
+                            <td>${safe(item.fee_head)}</td>
+                            <td>${safe(item.description)}</td>
+                            <td>${safe(item.academic_year)}</td>
+                            <td>${safe(item.quarter)}</td>
+                            <td>${formatCurrency(item.amount)}</td>
+                            <td>${formatCurrency(item.paid)}</td>
+                            <td class="text-danger">${formatCurrency(item.outstanding)}</td>
+                            <td>${formatDate(item.due_date)}</td>
+                        </tr>
+                    `).join("")
+                    : '<tr><td colspan="8" class="text-center">No fee records found.</td></tr>';
+
+            document.getElementById("paymentTable").innerHTML =
+                data.payment_history.length
+                    ? data.payment_history.map(item => `
+                        <tr>
+                            <td>${safe(item.receipt_number)}</td>
+                            <td>${formatDate(item.payment_date)}</td>
+                            <td>${safe(item.payment_method)}</td>
+                            <td>${safe(item.reference_number)}</td>
+                            <td>${formatCurrency(item.amount)}</td>
+                            <td>${safe(item.status)}</td>
+                        </tr>
+                    `).join("")
+                    : '<tr><td colspan="6" class="text-center">No payments found.</td></tr>';
+
+            document.getElementById("invoiceTable").innerHTML =
+                data.invoices.length
+                    ? data.invoices.map(item => `
+                        <tr>
+                            <td>${safe(item.invoice_number)}</td>
+                            <td>${formatDate(item.invoice_date)}</td>
+                            <td>${formatDate(item.due_date)}</td>
+                            <td>${formatCurrency(item.total_amount)}</td>
+                            <td>${safe(item.status)}</td>
+                        </tr>
+                    `).join("")
+                    : '<tr><td colspan="5" class="text-center">No invoices found.</td></tr>';
+
+            const hostel = data.hostel;
+
+            document.getElementById("hostelDetails").innerHTML = hostel
+                ? `
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Hostel</small>
+                            <div>${safe(hostel.hostel_name)}</div>
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Hostel Type</small>
+                            <div>${safe(hostel.hostel_type)}</div>
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Room Number</small>
+                            <div>${safe(hostel.room_number)}</div>
+                        </div>
+
+                        <div class="col-md-3 mb-3">
+                            <small class="text-muted">Floor</small>
+                            <div>${safe(hostel.floor)}</div>
+                        </div>
+
+                        <div class="col-md-3">
+                            <small class="text-muted">Allocated On</small>
+                            <div>${formatDate(hostel.allocated_on)}</div>
+                        </div>
+                    </div>
+                `
+                : "No active hostel allocation found.";
+
+        } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.classList.remove("d-none");
+        }
+    }
+
+    loadDashboard();
+</script>
+
+</body>
+</html>

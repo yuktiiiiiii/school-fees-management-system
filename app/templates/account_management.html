@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Management | FMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #f4f6f9;
+        }
+        .container {
+            max-width: 950px;
+            margin-top: 40px;
+        }
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.06);
+        }
+        .form-label {
+            font-weight: 500;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3>Account Management</h3>
+            <p class="text-muted mb-0">Create and manage portal accounts</p>
+        </div>
+        <a href="/dashboard" class="btn btn-outline-secondary">Back to Dashboard</a>
+    </div>
+
+    <div class="card p-4">
+        <div class="mb-4">
+            <label class="form-label">Account Type</label>
+            <select id="accountType" class="form-select" onchange="updateForm()">
+                <option value="student">Student</option>
+                <option value="parent">Parent</option>
+                <option value="alumni">Alumni</option>
+                <option value="teacher">Teacher</option>
+                <option value="accountant">Accountant</option>
+            </select>
+        </div>
+
+        <form id="accountForm">
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label">Username</label>
+                    <input type="text" id="username" class="form-control" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Email</label>
+                    <input type="email" id="email" class="form-control" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="password" class="form-control" minlength="8" required>
+                </div>
+
+                <div class="col-md-6 student-field">
+                    <label class="form-label">Student ID</label>
+                    <input type="number" id="student_id" class="form-control" min="1">
+                </div>
+
+                <div class="col-md-6 teacher-field hidden">
+                    <label class="form-label">Employee ID</label>
+                    <input type="text" id="employee_id" class="form-control">
+                </div>
+
+                <div class="col-md-6 teacher-field hidden">
+                    <label class="form-label">Full Name</label>
+                    <input type="text" id="full_name" class="form-control">
+                </div>
+
+                <div class="col-md-6 teacher-field hidden">
+                    <label class="form-label">Phone</label>
+                    <input type="text" id="phone" class="form-control">
+                </div>
+
+                <div class="col-md-6 teacher-field hidden">
+                    <label class="form-label">Subject</label>
+                    <input type="text" id="subject" class="form-control">
+                </div>
+
+                <div class="col-md-6 teacher-field hidden">
+                    <label class="form-label">Designation</label>
+                    <input type="text" id="designation" class="form-control">
+                </div>
+
+            </div>
+
+            <div id="message" class="mt-3"></div>
+
+            <button type="submit" class="btn btn-primary mt-4">
+                Create Account
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function updateForm() {
+        const type = document.getElementById("accountType").value;
+
+        document.querySelectorAll(".student-field").forEach(field => {
+            field.classList.toggle("hidden", !["student", "parent", "alumni"].includes(type));
+        });
+
+        document.querySelectorAll(".teacher-field").forEach(field => {
+            field.classList.toggle("hidden", type !== "teacher");
+        });
+
+        document.getElementById("student_id").required =
+            ["student", "parent", "alumni"].includes(type);
+
+        ["employee_id", "full_name"].forEach(id => {
+            document.getElementById(id).required = type === "teacher";
+        });
+    }
+
+    document.getElementById("accountForm").addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const type = document.getElementById("accountType").value;
+        const message = document.getElementById("message");
+        const token = localStorage.getItem("access_token") || localStorage.getItem("fms_token");
+
+        if (!token) {
+            message.innerHTML = '<div class="alert alert-danger">Please login as Admin first.</div>';
+            return;
+        }
+
+        const data = {
+            username: document.getElementById("username").value.trim(),
+            email: document.getElementById("email").value.trim(),
+            password: document.getElementById("password").value
+        };
+
+        let endpoint = "";
+        
+        if (["student", "alumni"].includes(type)) {
+            endpoint = "/portal-accounts/";
+            data.student_id = Number(document.getElementById("student_id").value);
+            data.role = type;
+        } 
+        else if (type === "parent") {
+            endpoint = "/parents/";
+            data.student_id = Number(document.getElementById("student_id").value);
+        } 
+        else if (type === "teacher") {
+            endpoint = "/teachers/accounts";
+            data.employee_id = document.getElementById("employee_id").value.trim();
+            data.full_name = document.getElementById("full_name").value.trim();
+            data.phone = document.getElementById("phone").value.trim() || null;
+            data.subject = document.getElementById("subject").value.trim() || null;
+            data.designation = document.getElementById("designation").value.trim() || null;
+        } 
+        else {
+            endpoint = "/auth/register";
+            data.role = "accountant";
+        }
+
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Account creation failed");
+            }
+
+            message.innerHTML = `
+                <div class="alert alert-success">
+                    Account created successfully.
+                </div>
+            `;
+
+            document.getElementById("accountForm").reset();
+            updateForm();
+
+        } catch (error) {
+            message.innerHTML = `
+                <div class="alert alert-danger">${escapeHtml(error.message)}</div>
+            `;
+        }
+    });
+
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    }
+
+    updateForm();
+</script>
+
+</body>
+</html>

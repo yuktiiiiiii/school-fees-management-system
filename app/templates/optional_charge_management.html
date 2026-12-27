@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Optional Charges | FMS</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background: #f4f6fa;
+            font-family: Arial, sans-serif;
+        }
+
+        .navbar {
+            background: #172554;
+        }
+
+        .main-container {
+            max-width: 1150px;
+            margin: 35px auto;
+        }
+
+        .content-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 3px 15px rgba(0,0,0,0.06);
+            margin-bottom: 25px;
+        }
+
+        .page-title {
+            color: #172554;
+            font-weight: 700;
+        }
+
+        .form-label {
+            font-weight: 600;
+        }
+
+        .student-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 12px;
+        }
+
+        .student-option {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .student-option:last-child {
+            border-bottom: none;
+        }
+
+        .student-option:hover {
+            background: #f8fafc;
+        }
+    </style>
+</head>
+
+<body>
+
+<nav class="navbar navbar-dark">
+    <div class="container-fluid px-4">
+        <a href="/dashboard" class="navbar-brand fw-bold">
+            FMS | Optional Charges
+        </a>
+
+        <a href="/dashboard" class="btn btn-outline-light btn-sm">
+            Dashboard
+        </a>
+    </div>
+</nav>
+
+<div class="container main-container">
+
+    <div class="mb-4">
+        <h2 class="page-title">Optional Charges Management</h2>
+        <p class="text-muted">
+            Assign additional fees to selected students.
+        </p>
+    </div>
+
+    <div id="message"></div>
+
+    <div class="content-card">
+
+        <h5 class="mb-4">Assign New Optional Charge</h5>
+
+        <form id="chargeForm">
+
+            <div class="row g-3">
+
+                <div class="col-md-6">
+                    <label class="form-label">Academic Period</label>
+                    <select id="academicPeriod" class="form-select" required>
+                        <option value="">Select Quarter</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Fee Head</label>
+                    <select id="feeHead" class="form-select" required>
+                        <option value="">Select Optional Fee Head</option>
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Charge Amount (₹)</label>
+                    <input type="number" id="amount" class="form-control"
+                        min="0.01" step="0.01" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" id="dueDate" class="form-control" required>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Description</label>
+                    <input type="text" id="description" class="form-control"
+                        maxlength="200"
+                        placeholder="Example: Annual Sports Day">
+                </div>
+
+            </div>
+
+            <hr class="my-4">
+
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Select Students</h5>
+
+                <div>
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                        onclick="selectAllStudents()">
+                        Select All
+                    </button>
+
+                    <button type="button" class="btn btn-sm btn-outline-secondary"
+                        onclick="clearStudents()">
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <input type="text" id="studentSearch"
+                class="form-control mb-3"
+                placeholder="Search student by name or admission number">
+
+            <div class="student-list" id="studentList">
+                Loading students...
+            </div>
+
+            <div class="mt-3 text-muted">
+                Selected Students:
+                <strong id="selectedCount">0</strong>
+            </div>
+
+            <hr class="my-4">
+
+            <button type="submit" class="btn btn-primary px-4" id="assignButton">
+                Assign Charges
+            </button>
+
+        </form>
+
+    </div>
+
+    <div class="content-card">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Assigned Optional Charges</h5>
+
+            <button class="btn btn-outline-primary btn-sm"
+                onclick="loadOptionalCharges()">
+                Refresh
+            </button>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-bordered table-hover">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Student ID</th>
+                        <th>Fee Head ID</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Due Date</th>
+                        <th>Quarter ID</th>
+                    </tr>
+                </thead>
+
+                <tbody id="chargesTable">
+                    <tr>
+                        <td colspan="7" class="text-center">
+                            Loading charges...
+                        </td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+const role = localStorage.getItem("fms_role") || "admin";
+const username = localStorage.getItem("fms_username") || "Demo Admin";
+
+const headers = {
+    "Content-Type": "application/json",
+    "X-Demo-Role": role,
+    "X-Demo-Username": username
+};
+
+let students = [];
+
+function showMessage(message, type) {
+    const container = document.getElementById("message");
+    const alert = document.createElement("div");
+
+    alert.className = "alert alert-" + type;
+    alert.textContent = message;
+
+    container.replaceChildren(alert);
+}
+
+async function apiRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            ...headers,
+            ...(options.headers || {})
+        }
+    });
+
+    const data = await response.json().catch(function() {
+        return {};
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            data.detail || "Request failed. Server returned " + response.status
+        );
+    }
+
+    return data;
+}
+
+async function loadPeriods() {
+    const periods = await apiRequest("/academic-periods/");
+    const dropdown = document.getElementById("academicPeriod");
+
+    dropdown.innerHTML = '<option value="">Select Quarter</option>';
+
+    periods.forEach(function(period) {
+        const option = document.createElement("option");
+        option.value = period.id;
+        option.textContent = period.academic_year + " - " + period.quarter;
+        dropdown.appendChild(option);
+    });
+}
+
+async function loadFeeHeads() {
+    const feeHeads = await apiRequest("/fee-heads/");
+    const dropdown = document.getElementById("feeHead");
+
+    dropdown.innerHTML = '<option value="">Select Optional Fee Head</option>';
+
+    feeHeads.forEach(function(head) {
+        if (head.is_recurring || head.is_active === false) {
+            return;
+        }
+
+        const option = document.createElement("option");
+        option.value = head.id;
+        option.textContent = head.name;
+        dropdown.appendChild(option);
+    });
+}
+
+async function loadStudents() {
+    const data = await apiRequest("/students/");
+
+    students = data.filter(function(student) {
+        return student.is_active !== false &&
+            String(student.status || "").toLowerCase() === "active";
+    });
+
+    renderStudents(students);
+}
+
+function renderStudents(list) {
+    const container = document.getElementById("studentList");
+    container.innerHTML = "";
+
+    if (list.length === 0) {
+        container.textContent = "No active students found.";
+        updateSelectedCount();
+        return;
+    }
+
+    list.forEach(function(student) {
+        const label = document.createElement("label");
+        label.className = "student-option d-flex align-items-center gap-2";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "student-checkbox";
+        checkbox.value = student.id;
+
+        checkbox.addEventListener("change", updateSelectedCount);
+
+        const text = document.createElement("span");
+        text.textContent =
+            student.admission_no + " - " +
+            student.full_name + " (" +
+            student.class_name + " " +
+            student.section + ")";
+
+        label.appendChild(checkbox);
+        label.appendChild(text);
+
+        container.appendChild(label);
+    });
+
+    updateSelectedCount();
+}
+
+function selectAllStudents() {
+    document.querySelectorAll(".student-checkbox").forEach(function(box) {
+        box.checked = true;
+    });
+
+    updateSelectedCount();
+}
+
+function clearStudents() {
+    document.querySelectorAll(".student-checkbox").forEach(function(box) {
+        box.checked = false;
+    });
+
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const count = document.querySelectorAll(
+        ".student-checkbox:checked"
+    ).length;
+
+    document.getElementById("selectedCount").textContent = count;
+}
+
+document.getElementById("studentSearch").addEventListener("input", function() {
+    const search = this.value.toLowerCase();
+
+    const filtered = students.filter(function(student) {
+        return String(student.full_name || "").toLowerCase().includes(search) ||
+            String(student.admission_no || "").toLowerCase().includes(search);
+    });
+
+    renderStudents(filtered);
+});
+
+async function loadOptionalCharges() {
+    try {
+        const periodId = document.getElementById("academicPeriod").value;
+
+        let url = "/optional-charges/";
+
+        if (periodId) {
+            url += "?academic_period_id=" + encodeURIComponent(periodId);
+        }
+
+        const charges = await apiRequest(url);
+        const table = document.getElementById("chargesTable");
+
+        table.innerHTML = "";
+
+        if (!Array.isArray(charges) || charges.length === 0) {
+            table.innerHTML =
+                '<tr><td colspan="7" class="text-center">No optional charges found.</td></tr>';
+            return;
+        }
+
+        charges.forEach(function(charge) {
+            const row = document.createElement("tr");
+
+            const values = [
+                charge.id,
+                charge.student_id,
+                charge.fee_head_id,
+                charge.description || "-",
+                "₹" + charge.amount,
+                charge.due_date,
+                charge.academic_period_id || "-"
+            ];
+
+            values.forEach(function(value) {
+                const cell = document.createElement("td");
+                cell.textContent = value == null ? "-" : value;
+                row.appendChild(cell);
+            });
+
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+        showMessage(error.message, "danger");
+        console.error("Optional charges loading error:", error);
+    }
+}
+
+document.getElementById("academicPeriod").addEventListener("change", function() {
+    loadOptionalCharges();
+});
+
+document.getElementById("chargeForm").addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    const studentIds = Array.from(
+        document.querySelectorAll(".student-checkbox:checked")
+    ).map(function(box) {
+        return Number(box.value);
+    });
+
+    if (studentIds.length === 0) {
+        showMessage("Please select at least one student.", "warning");
+        return;
+    }
+
+    const amount = Number(document.getElementById("amount").value);
+    const feeHeadId = document.getElementById("feeHead").value;
+    const periodId = document.getElementById("academicPeriod").value;
+    const dueDate = document.getElementById("dueDate").value;
+
+    if (!feeHeadId || !periodId || !dueDate) {
+        showMessage("Please complete all required fields.", "warning");
+        return;
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        showMessage("Enter a valid charge amount.", "warning");
+        return;
+    }
+
+    const payload = {
+        student_ids: studentIds,
+        fee_head_id: Number(feeHeadId),
+        academic_period_id: Number(periodId),
+        amount: amount,
+        due_date: dueDate,
+        description: document.getElementById("description").value.trim() || null
+    };
+
+    const button = document.getElementById("assignButton");
+
+    button.disabled = true;
+    button.textContent = "Assigning...";
+
+    try {
+        const data = await apiRequest("/optional-charges/", {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+
+        const assignedCount = Array.isArray(data)
+            ? data.length
+            : (data.length || data.assigned_count || 0);
+
+        showMessage(
+            assignedCount + " optional charges assigned successfully.",
+            "success"
+        );
+
+        document.getElementById("chargeForm").reset();
+
+        renderStudents(students);
+
+        await loadOptionalCharges();
+
+    } catch (error) {
+        showMessage(error.message, "danger");
+        console.error("Optional charge assignment error:", error);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Assign Charges";
+    }
+});
+
+/* Demo mode: no JWT token check and no login redirect. */
+async function initializePage() {
+    try {
+        await Promise.all([
+            loadPeriods(),
+            loadFeeHeads(),
+            loadStudents()
+        ]);
+
+        await loadOptionalCharges();
+
+    } catch (error) {
+        showMessage(error.message, "danger");
+        console.error("Optional Charges initialization error:", error);
+    }
+}
+
+initializePage();
+</script>
+
+</body>
+</html>

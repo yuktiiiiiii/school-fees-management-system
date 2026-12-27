@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Period Management | FMS</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+<div class="container py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2>Academic Period Management</h2>
+            <p class="text-muted">Manage academic years and quarterly periods.</p>
+        </div>
+        <a href="/dashboard" class="btn btn-outline-secondary">Back to Dashboard</a>
+    </div>
+
+    <div id="message"></div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <h5 class="mb-3">Create Academic Period</h5>
+
+            <form id="periodForm">
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+                        <label class="form-label">Academic Year</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="academicYear"
+                            placeholder="2026-2027"
+                            required
+                        >
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Quarter</label>
+                        <select class="form-select" id="quarter" required>
+                            <option value="">Select Quarter</option>
+                            <option value="Q1">Q1</option>
+                            <option value="Q2">Q2</option>
+                            <option value="Q3">Q3</option>
+                            <option value="Q4">Q4</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Start Date</label>
+                        <input type="date" class="form-control" id="startDate" required>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">End Date</label>
+                        <input type="date" class="form-control" id="endDate" required>
+                    </div>
+
+                </div>
+
+                <button type="submit" class="btn btn-primary mt-4">
+                    Create Academic Period
+                </button>
+
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5>Existing Academic Periods</h5>
+                <button class="btn btn-outline-primary btn-sm" onclick="loadPeriods()">
+                    Refresh
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Academic Year</th>
+                            <th>Quarter</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="periodTable">
+                        <tr>
+                            <td colspan="5" class="text-center">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script src="/static/js/auth.js"></script>
+
+<script>
+
+    async function apiRequest(url, options = {}) {
+        const response = await FMSAuth.fetch(url, options);
+
+        if (response.status === 401) {
+            FMSAuth.logout();
+            throw new Error("Session expired. Please log in again.");
+        }
+
+        if (response.status === 403) {
+            throw new Error("You do not have permission for this operation.");
+        }
+
+        return response;
+    }
+
+    function showMessage(message, type = "success") {
+        document.getElementById("message").innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show">
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+    }
+
+    async function loadPeriods() {
+        const table = document.getElementById("periodTable");
+
+        try {
+            const response = await apiRequest("/academic-periods/");
+
+            if (!response.ok) {
+                throw new Error("Unable to load academic periods");
+            }
+
+            const periods = await response.json();
+
+            if (!periods.length) {
+                table.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">
+                            No academic periods found.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            table.innerHTML = periods.map(period => `
+                <tr>
+                    <td>${period.id}</td>
+                    <td>${period.academic_year}</td>
+                    <td><span class="badge bg-primary">${period.quarter}</span></td>
+                    <td>${period.start_date}</td>
+                    <td>${period.end_date}</td>
+                </tr>
+            `).join("");
+
+        } catch (error) {
+            table.innerHTML = `
+                <tr>
+                    <td colspan="5" class="text-center text-danger">
+                        ${error.message}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    document.getElementById("periodForm").addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const startDate = document.getElementById("startDate").value;
+        const endDate = document.getElementById("endDate").value;
+
+        if (endDate <= startDate) {
+            showMessage("End date must be after start date.", "danger");
+            return;
+        }
+
+        const payload = {
+            academic_year: document.getElementById("academicYear").value.trim(),
+            quarter: document.getElementById("quarter").value,
+            start_date: startDate,
+            end_date: endDate
+        };
+
+        try {
+            const response = await apiRequest("/academic-periods/", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Could not create academic period");
+            }
+
+            showMessage("Academic period created successfully.");
+
+            this.reset();
+            loadPeriods();
+
+        } catch (error) {
+            showMessage(error.message, "danger");
+        }
+    });
+
+    loadPeriods();
+</script>
+
+</body>
+</html>

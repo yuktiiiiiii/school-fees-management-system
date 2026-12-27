@@ -1,0 +1,17 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+fms.db
+*.db
+*.sqlite
+*.sqlite3
+fms_backup_*.db
+instance/
+.pytest_cache/
+.idea/
+.vscode/
+.DS_Store
